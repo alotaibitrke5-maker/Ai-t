@@ -1,0 +1,704 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Menu, X, Home, MessageSquare, Image as ImageIcon, 
+  Gamepad2, Settings, LogIn, UserPlus, Send, 
+  ImagePlus, Mic, Play, RefreshCw, BarChart3, 
+  Users, Activity, Server, Shield, Globe, LayoutTemplate, 
+  MonitorPlay, Wand2, Palette, Code, Eye, ShieldAlert, Copy, Check,
+  Maximize, Minimize, Smartphone, FileText, ShieldCheck, Scale, Info,
+  Lock, ArrowLeft, LogOut
+} from 'lucide-react';
+
+// --- Firebase Cloud Services Integration ---
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from 'firebase/auth';
+
+// إعدادات Firebase الخاصة بك
+const firebaseConfig = {
+  apiKey: "AIzaSyBEPO6urT4WXMy9GR7winGCUp2zrzUM9sQ",
+  authDomain: "t-ai-7532e.firebaseapp.com",
+  databaseURL: "https://t-ai-7532e-default-rtdb.firebaseio.com",
+  projectId: "t-ai-7532e",
+  storageBucket: "t-ai-7532e.firebasestorage.app",
+  messagingSenderId: "1054422263224",
+  appId: "1:1054422263224:web:1a77477945fe11a5289b4d",
+  measurementId: "G-6YXF7EP8ER"
+};
+
+// تهيئة Firebase
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const googleProvider = new GoogleAuthProvider();
+
+// --- Configuration & API ---
+const geminiApiKey = ""; // مفتاح الذكاء الاصطناعي الخاص بك (يوضع هنا)
+
+// --- Helper Functions ---
+const extractHTML = (text) => {
+  let cleaned = text.replace(/```html\n?/gi, '').replace(/```\n?/g, '').trim();
+  if (!cleaned.includes('<html') && !cleaned.includes('<body')) {
+    cleaned = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<script src="https://cdn.tailwindcss.com"></script>\n<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">\n</head>\n<body class="bg-gray-900 text-white min-h-screen">\n${cleaned}\n</body>\n</html>`;
+  }
+  return cleaned;
+};
+
+const blockedWords = ['nsfw', 'porn', 'sex', 'kill', 'murder', 'blood', 'hack', 'جنس', 'قتل', 'دم', 'اختراق', 'عنف', 'مخدرات', 'drugs'];
+
+const isContentSafe = (text) => {
+  const lowerText = text.toLowerCase();
+  return !blockedWords.some(word => lowerText.includes(word));
+};
+
+function TLogo({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M4 5h16M12 5v14" />
+    </svg>
+  );
+}
+
+// --- Translations ---
+const translations = {
+  ar: {
+    app_name: "T AI Studio",
+    home: "الرئيسية",
+    chat: "الدردشة الذكية",
+    image_gen: "مولد الصور",
+    game_gen: "مولد الألعاب",
+    website_gen: "مولد المواقع",
+    app_gen: "مولد التطبيقات",
+    privacy_policy: "سياسة الخصوصية",
+    safety_guidelines: "إرشادات الأمان",
+    property_rights: "حقوق الملكية",
+    additional_policies: "السياسات الإضافية",
+    admin: "لوحة التحكم",
+    support: "الدعم الفني",
+    login: "تسجيل الدخول",
+    logout: "تسجيل الخروج",
+    signup: "إنشاء حساب",
+    welcome: "مرحباً بك في استوديو المستقبل",
+    subtitle: "منصتك المتكاملة للدردشة، توليد الصور، الألعاب، المواقع، والتطبيقات بضغطة زر.",
+    get_started: "ابدأ الآن",
+    chat_placeholder: "اكتب رسالتك هنا...",
+    send: "إرسال",
+    generating: "جاري التوليد (قد يستغرق بضع ثوانٍ)...",
+    image_prompt_placeholder: "صف الصورة التي تتخيلها بدقة...",
+    generate_image: "توليد الصورة",
+    game_prompt_placeholder: "مثال: لعبة تعليمية لجمع الأرقام الزوجية في الفضاء...",
+    generate_game: "توليد لعبة فريدة",
+    web_prompt_placeholder: "مثال: موقع تعريفي لشركة تقنية ناشئة مع قسم للخدمات ونموذج تواصل...",
+    generate_web: "بناء الموقع",
+    app_prompt_placeholder: "مثال: تطبيق تواصل اجتماعي لمشاركة الصور مع نظام إعجابات وتعليقات...",
+    generate_app: "بناء التطبيق",
+    preview: "المعاينة الحية",
+    view_code: "عرض الكود والتعديل",
+    copy_code: "نسخ الكود",
+    copied: "تم النسخ!",
+    fullscreen: "شاشة كاملة",
+    exit_fullscreen: "تصغير",
+    exit_project: "الخروج وحفظ المشروع",
+    return_project: "العودة للمشروع الحالي",
+    error_api: "حدث خطأ في الاتصال بالخادم.",
+    unsafe_content: "عذراً، هذا الطلب يخالف سياسات المحتوى الآمن الخاصة بنا. يرجى تعديل طلبك ليكون مناسباً.",
+    google_login: "المتابعة باستخدام Google",
+    or_login: "أو",
+  },
+  en: {
+    app_name: "T AI Studio",
+    home: "Home",
+    chat: "Smart Chat",
+    image_gen: "Image Gen",
+    game_gen: "Game Gen",
+    website_gen: "Website Gen",
+    app_gen: "App Gen",
+    privacy_policy: "Privacy Policy",
+    safety_guidelines: "Safety Guidelines",
+    property_rights: "Property Rights",
+    additional_policies: "Additional Policies",
+    admin: "Dashboard",
+    support: "Support",
+    login: "Log In",
+    logout: "Log Out",
+    signup: "Sign Up",
+    welcome: "Welcome to the Future Studio",
+    subtitle: "Your all-in-one platform for Chat, Images, Games, Websites, and Apps.",
+    get_started: "Get Started",
+    chat_placeholder: "Type your message here...",
+    send: "Send",
+    generating: "Generating (may take a few seconds)...",
+    image_prompt_placeholder: "Describe the image precisely...",
+    generate_image: "Generate Image",
+    game_prompt_placeholder: "e.g., An educational game about space numbers...",
+    generate_game: "Generate Unique Game",
+    web_prompt_placeholder: "e.g., A landing page for a tech startup...",
+    generate_web: "Build Website",
+    app_prompt_placeholder: "e.g., A social media app for sharing photos...",
+    generate_app: "Build App",
+    preview: "Live Preview",
+    view_code: "Edit & View Code",
+    copy_code: "Copy Code",
+    copied: "Copied!",
+    fullscreen: "Full Screen",
+    exit_fullscreen: "Minimize",
+    exit_project: "Exit & Save Project",
+    return_project: "Return to Project",
+    error_api: "An error occurred connecting to the server.",
+    unsafe_content: "Sorry, this request violates our safe content policies.",
+    google_login: "Continue with Google",
+    or_login: "Or",
+  }
+};
+
+export default function App() {
+  const [lang, setLang] = useState('ar');
+  const [currentView, setCurrentView] = useState('home');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [user, setUser] = useState(null);
+
+  // --- Firebase Auth Listener ---
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (currentUser) {
+        // تم تسجيل الدخول بنجاح
+        setUser({
+          name: currentUser.displayName || 'مستخدم',
+          email: currentUser.email,
+          photoURL: currentUser.photoURL,
+          uid: currentUser.uid
+        });
+      } else {
+        // تم تسجيل الخروج
+        setUser(null);
+      }
+    });
+
+    return () => unsubscribe(); // تنظيف المستمع عند إغلاق التطبيق
+  }, []);
+
+  const [chatMessages, setChatMessages] = useState([
+    { role: 'model', text: lang === 'ar' ? 'أهلاً بك في T AI Studio. أنا أتذكر سياق حديثنا، كيف يمكنني مساعدتك؟' : 'Welcome to T AI Studio. I remember our context, how can I help?' }
+  ]);
+
+  const t = (key) => translations[lang][key] || key;
+  const isRTL = lang === 'ar';
+
+  const toggleLang = () => {
+    const newLang = lang === 'ar' ? 'en' : 'ar';
+    setLang(newLang);
+    if (chatMessages.length === 1) {
+       setChatMessages([{ role: 'model', text: newLang === 'ar' ? 'أهلاً بك في T AI Studio. أنا أتذكر سياق حديثنا، كيف يمكنني مساعدتك؟' : 'Welcome to T AI Studio. I remember our context, how can I help?' }]);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+      setCurrentView('home');
+    } catch (error) {
+      console.error("خطأ في تسجيل الخروج:", error);
+    }
+  };
+
+  return (
+    <div dir={isRTL ? 'rtl' : 'ltr'} className={`min-h-screen bg-gray-950 text-white font-sans overflow-hidden flex ${isRTL ? 'font-arabic' : 'font-english'}`}>
+      {/* Sidebar */}
+      <aside className={`fixed inset-y-0 ${isRTL ? 'right-0' : 'left-0'} z-50 w-64 bg-gray-900/90 backdrop-blur-2xl border-${isRTL ? 'l' : 'r'} border-gray-800 transform transition-transform duration-300 ease-in-out flex flex-col ${isSidebarOpen ? 'translate-x-0' : (isRTL ? 'translate-x-full' : '-translate-x-full')} lg:translate-x-0 lg:static lg:w-72 shadow-2xl overflow-hidden`}>
+        <div className="flex items-center justify-between p-6 border-b border-gray-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-purple-500/30">
+              <TLogo className="w-6 h-6 text-white" />
+            </div>
+            <h1 className="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-pink-400 tracking-wide">{t('app_name')}</h1>
+          </div>
+          <button onClick={() => setIsSidebarOpen(false)} className="lg:hidden text-gray-400 hover:text-white"><X /></button>
+        </div>
+
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto custom-scrollbar">
+          <NavItem icon={<Home size={20}/>} label={t('home')} active={currentView === 'home'} onClick={() => {setCurrentView('home'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<MessageSquare size={20}/>} label={t('chat')} active={currentView === 'chat'} onClick={() => {setCurrentView('chat'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<ImageIcon size={20}/>} label={t('image_gen')} active={currentView === 'image'} onClick={() => {setCurrentView('image'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<Gamepad2 size={20}/>} label={t('game_gen')} active={currentView === 'game'} onClick={() => {setCurrentView('game'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<LayoutTemplate size={20}/>} label={t('website_gen')} active={currentView === 'website'} onClick={() => {setCurrentView('website'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<Smartphone size={20}/>} label={t('app_gen')} active={currentView === 'app'} onClick={() => {setCurrentView('app'); setIsSidebarOpen(false);}} />
+          
+          <div className="my-4 border-t border-gray-800/50"></div>
+          
+          <NavItem icon={<Lock size={18}/>} label={t('privacy_policy')} active={currentView === 'privacy'} onClick={() => {setCurrentView('privacy'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<ShieldCheck size={18}/>} label={t('safety_guidelines')} active={currentView === 'safety'} onClick={() => {setCurrentView('safety'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<Scale size={18}/>} label={t('property_rights')} active={currentView === 'property'} onClick={() => {setCurrentView('property'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<Info size={18}/>} label={t('additional_policies')} active={currentView === 'additional'} onClick={() => {setCurrentView('additional'); setIsSidebarOpen(false);}} />
+          
+          <div className="my-4 border-t border-gray-800/50"></div>
+          
+          <NavItem icon={<BarChart3 size={18}/>} label={t('admin')} active={currentView === 'admin'} onClick={() => {setCurrentView('admin'); setIsSidebarOpen(false);}} />
+          <NavItem icon={<Settings size={18}/>} label={t('support')} active={currentView === 'support'} onClick={() => {setCurrentView('support'); setIsSidebarOpen(false);}} />
+        </nav>
+
+        <div className="p-4 border-t border-gray-800 bg-gray-900/50">
+          {!user ? (
+            <div className="space-y-2">
+              <button onClick={() => setCurrentView('auth')} className="w-full py-2 px-4 rounded-xl bg-gray-800 hover:bg-gray-700 transition flex items-center justify-center gap-2 text-sm font-semibold border border-gray-700">{t('login')}</button>
+              <button onClick={() => setCurrentView('auth')} className="w-full py-2 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 transition shadow-lg shadow-purple-500/30 flex items-center justify-center gap-2 text-sm font-semibold text-white">{t('signup')}</button>
+            </div>
+          ) : (
+             <div className="flex flex-col gap-3">
+               <div className="flex items-center gap-3 p-3 rounded-xl bg-gray-800 border border-gray-700">
+                  {user.photoURL ? (
+                    <img src={user.photoURL} alt="User" className="w-10 h-10 rounded-full border-2 border-blue-500" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-blue-500 flex items-center justify-center font-bold">{user.name.charAt(0)}</div>
+                  )}
+                  <div className="flex-1 overflow-hidden">
+                    <p className="text-sm font-bold truncate">{user.name}</p>
+                    <p className="text-xs text-blue-400 font-medium">Pro User</p>
+                  </div>
+               </div>
+               <button onClick={handleLogout} className="w-full py-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition flex items-center justify-center gap-2 text-sm font-bold border border-red-500/20">
+                 <LogOut size={16} /> {t('logout')}
+               </button>
+             </div>
+          )}
+        </div>
+      </aside>
+
+      <main className="flex-1 flex flex-col h-screen relative overflow-hidden bg-[#0a0a0f] bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+        <header className="h-16 flex items-center justify-between px-4 lg:px-8 border-b border-gray-800/50 bg-gray-950/60 backdrop-blur-xl z-10">
+          <button onClick={() => setIsSidebarOpen(true)} className="lg:hidden text-gray-400 hover:text-white"><Menu /></button>
+          <div className={`flex items-center gap-4 ${isRTL ? 'mr-auto' : 'ml-auto'}`}>
+            <button onClick={toggleLang} className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-gray-800 hover:bg-gray-700 transition text-sm font-bold border border-gray-700 shadow-sm"><Globe size={16} className="text-blue-400" />{lang === 'ar' ? 'English' : 'العربية'}</button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-auto z-0 relative custom-scrollbar">
+          <div className="absolute top-[-15%] left-[-10%] w-[500px] h-[500px] bg-blue-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+          <div className="absolute bottom-[-15%] right-[-10%] w-[500px] h-[500px] bg-pink-600/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+          <div className="h-full p-4 lg:p-8">
+            {currentView === 'home' && <HomeView t={t} setView={setCurrentView} />}
+            {currentView === 'chat' && <ChatView t={t} isRTL={isRTL} messages={chatMessages} setMessages={setChatMessages} />}
+            {currentView === 'image' && <ImageGenView t={t} />}
+            {currentView === 'game' && <WorkspaceView t={t} type="game" isRTL={isRTL} />}
+            {currentView === 'website' && <WorkspaceView t={t} type="website" isRTL={isRTL} />}
+            {currentView === 'app' && <WorkspaceView t={t} type="app" isRTL={isRTL} />}
+            
+            {/* Policy Views */}
+            {currentView === 'privacy' && <PrivacyView t={t} />}
+            {currentView === 'safety' && <SafetyView t={t} />}
+            {currentView === 'property' && <PropertyRightsView t={t} />}
+            {currentView === 'additional' && <AdditionalPoliciesView t={t} />}
+            
+            {currentView === 'admin' && <AdminView t={t} />}
+            {currentView === 'auth' && <AuthView t={t} setView={setCurrentView} />}
+            {currentView === 'support' && <div className="h-full flex items-center justify-center text-gray-400 flex-col gap-4"><Settings className="w-16 h-16 animate-spin-slow text-blue-500/50" /><p className="text-lg">وحدة الدعم الفني قيد التطوير...</p></div>}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// --- Components ---
+
+function NavItem({ icon, label, active, onClick }) {
+  return (
+    <button onClick={onClick} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium ${active ? 'bg-gradient-to-r from-blue-600/20 to-purple-600/20 text-white border border-blue-500/30 shadow-[inset_0_0_20px_rgba(59,130,246,0.15)]' : 'text-gray-400 hover:bg-gray-800/60 hover:text-gray-100'}`}>
+      <span className={active ? 'text-blue-400' : ''}>{icon}</span>
+      <span className="text-sm">{label}</span>
+    </button>
+  );
+}
+
+function HomeView({ t, setView }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center max-w-6xl mx-auto text-center space-y-10 animate-fade-in py-10">
+      <div className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-sm font-bold shadow-[0_0_15px_rgba(59,130,246,0.2)]"><Wand2 size={16} /> مدعوم بأحدث نماذج Gemini 2.5 & Imagen 4.0</div>
+      <h1 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tight leading-tight">{t('welcome')} <br/><span className="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">{t('app_name')}</span></h1>
+      <p className="text-lg md:text-xl text-gray-400 max-w-3xl leading-relaxed font-medium">{t('subtitle')}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 w-full mt-12 px-4">
+        <FeatureCard icon={<MessageSquare className="w-6 h-6 text-blue-400" />} title={t('chat')} desc="مساعد ذكي يفهم السياق المعقد." onClick={() => setView('chat')} />
+        <FeatureCard icon={<ImageIcon className="w-6 h-6 text-purple-400" />} title={t('image_gen')} desc="تحويل خيالك إلى صور عالية الدقة." onClick={() => setView('image')} />
+        <FeatureCard icon={<Gamepad2 className="w-6 h-6 text-pink-400" />} title={t('game_gen')} desc="توليد ألعاب تفاعلية فريدة." onClick={() => setView('game')} />
+        <FeatureCard icon={<LayoutTemplate className="w-6 h-6 text-green-400" />} title={t('website_gen')} desc="بناء مواقع ويب متجاوبة في ثوانٍ." onClick={() => setView('website')} />
+        <FeatureCard icon={<Smartphone className="w-6 h-6 text-yellow-400" />} title={t('app_gen')} desc="توليد تطبيقات ويب قوية للأجهزة." onClick={() => setView('app')} />
+      </div>
+    </div>
+  );
+}
+
+function FeatureCard({ icon, title, desc, onClick }) {
+  return (
+    <button onClick={onClick} className="group p-5 rounded-3xl bg-gray-900/40 backdrop-blur-sm border border-gray-800 hover:border-gray-600 transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_-15px_rgba(168,85,247,0.15)] text-start flex flex-col gap-3 relative overflow-hidden">
+      <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-white/5 to-transparent rounded-bl-full pointer-events-none"></div>
+      <div className="p-3 rounded-2xl bg-gray-800/80 w-fit group-hover:scale-110 transition-transform">{icon}</div>
+      <h3 className="text-lg font-bold text-white z-10">{title}</h3>
+      <p className="text-gray-400 text-xs leading-relaxed z-10">{desc}</p>
+    </button>
+  );
+}
+
+// --- Policy Views ---
+function PrivacyView({ t }) {
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-20">
+      <header className="text-center">
+        <div className="w-16 h-16 bg-blue-500/20 rounded-full flex items-center justify-center mx-auto mb-4"><Lock className="text-blue-400" size={32}/></div>
+        <h2 className="text-4xl font-black">سياسة الخصوصية (Privacy Policy)</h2>
+      </header>
+      <div className="grid gap-6">
+        <PolicyCard title="1. البيانات التي نجمعها" icon={<Users className="text-blue-400"/>}>
+          <ul className="list-disc list-inside text-gray-300 space-y-2">
+            <li>اسم المستخدم وعنوان البريد الإلكتروني عند التسجيل.</li>
+            <li>المحتوى الذي يتم إنشاؤه عبر أدوات الموقع.</li>
+            <li>بيانات الاستخدام التقنية.</li>
+          </ul>
+        </PolicyCard>
+        <PolicyCard title="2. مشاركة البيانات" icon={<ShieldCheck className="text-green-400"/>}>
+          <p className="text-gray-300">لا نشارك بياناتك الشخصية مع أي أطراف ثالثة بدون موافقتك. يتم استخدام البيانات فقط داخليًا لتحسين الخدمة.</p>
+        </PolicyCard>
+      </div>
+    </div>
+  );
+}
+
+function SafetyView({ t }) {
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-20">
+      <header className="text-center">
+        <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-4"><ShieldCheck className="text-red-400" size={32}/></div>
+        <h2 className="text-4xl font-black">إرشادات الأمان والاستخدام</h2>
+      </header>
+      <div className="grid gap-6">
+        <PolicyCard title="الاستخدام المسؤول" icon={<Shield className="text-blue-400"/>}>
+          <p className="text-gray-300">يُمنع أي استخدام للمنصة لإنشاء محتوى غير لائق، مسيء، عنصري، أو جنسي.</p>
+        </PolicyCard>
+      </div>
+    </div>
+  );
+}
+
+function PropertyRightsView({ t }) {
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-20">
+      <header className="text-center">
+        <div className="w-16 h-16 bg-yellow-500/20 rounded-full flex items-center justify-center mx-auto mb-4"><Scale className="text-yellow-400" size={32}/></div>
+        <h2 className="text-4xl font-black">حقوق الملكية الفكرية</h2>
+      </header>
+      <div className="grid gap-6">
+        <div className="p-6 rounded-3xl bg-blue-600/10 border border-blue-500/20 text-blue-200">
+          <h3 className="text-xl font-bold mb-3 flex items-center gap-2"><Check size={20}/> استثناء المشتركين بالأعلى باقة</h3>
+          <p>يحصل المشتركون في أعلى باقة على الحقوق الكاملة للمشاريع التي يولدونها.</p>
+        </div>
+        <PolicyCard title="الملكية العامة للمنصة" icon={<LayoutGrid className="text-gray-400"/>}>
+          <p className="text-gray-300">جميع المشاريع المولدة (ألعاب، صور، مواقع) هي ملكية حصرية للمنصة ما لم ينص اشتراك المستخدم على خلاف ذلك.</p>
+        </PolicyCard>
+      </div>
+    </div>
+  );
+}
+
+function AdditionalPoliciesView({ t }) {
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in pb-20">
+      <header className="text-center">
+        <div className="w-16 h-16 bg-purple-500/20 rounded-full flex items-center justify-center mx-auto mb-4"><Info className="text-purple-400" size={32}/></div>
+        <h2 className="text-4xl font-black">السياسات الإضافية</h2>
+      </header>
+      <div className="grid gap-6">
+        <PolicyCard title="القيود التقنية" icon={<Smartphone className="text-blue-400"/>}>
+          <p className="text-gray-300">تحدد المنصة قيوداً على حجم المشاريع أو عدد العمليات اليومية حسب نوع الباقة المشترك بها.</p>
+        </PolicyCard>
+      </div>
+    </div>
+  );
+}
+
+function PolicyCard({ title, icon, children }) {
+  return (
+    <div className="p-8 rounded-[2rem] bg-gray-900/60 backdrop-blur-xl border border-gray-800 shadow-xl hover:border-gray-700 transition-all">
+      <h3 className="text-xl font-bold mb-4 flex items-center gap-3">{icon} {title}</h3>
+      <div className="text-gray-300 leading-relaxed">{children}</div>
+    </div>
+  );
+}
+
+// --- Chat View ---
+function ChatView({ t, isRTL, messages, setMessages }) {
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef(null);
+  const scrollToBottom = () => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  useEffect(scrollToBottom, [messages]);
+
+  const handleSend = async () => {
+    if (!input.trim() || isLoading) return;
+    const userMsg = input.trim();
+    if (!isContentSafe(userMsg)) {
+      setMessages(prev => [...prev, { role: 'user', text: userMsg }, { role: 'model', text: t('unsafe_content'), isError: true }]);
+      return;
+    }
+    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
+    setInput('');
+    setIsLoading(true);
+    try {
+      const apiHistory = messages.filter(m => !m.isError).map(msg => ({
+        role: msg.role === 'model' ? 'model' : 'user',
+        parts: [{ text: msg.text }]
+      }));
+      apiHistory.push({ role: 'user', parts: [{ text: userMsg }] });
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${geminiApiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: apiHistory, systemInstruction: { parts: [{ text: "You are an advanced AI assistant in T AI Studio platform. Be highly helpful, maintain context, and use the user's language." }] }})
+      });
+      const data = await res.json();
+      if (data.candidates) setMessages(prev => [...prev, { role: 'model', text: data.candidates[0].content.parts[0].text }]);
+    } catch (err) { setMessages(prev => [...prev, { role: 'model', text: t('error_api'), isError: true }]); } finally { setIsLoading(false); }
+  };
+
+  return (
+    <div className="h-full flex flex-col max-w-5xl mx-auto bg-gray-900/50 backdrop-blur-xl border border-gray-800/80 rounded-3xl overflow-hidden shadow-2xl">
+      <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+        {messages.map((msg, idx) => (
+          <div key={idx} className={`flex ${msg.role === 'user' ? (isRTL ? 'flex-row-reverse' : 'justify-end') : 'justify-start'} gap-4`}>
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 shadow-lg ${msg.role === 'model' ? (msg.isError ? 'bg-red-600' : 'bg-gradient-to-br from-blue-500 to-purple-600') : 'bg-gray-800'}`}>
+              {msg.role === 'model' ? (msg.isError ? <ShieldAlert size={18}/> : <TLogo className="w-5 h-5 text-white" />) : <Users size={18}/>}
+            </div>
+            <div className={`max-w-[85%] p-5 rounded-2xl text-sm leading-relaxed whitespace-pre-wrap ${msg.role === 'user' ? 'bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-tr-sm' : 'bg-gray-800/80 text-gray-200 border border-gray-700/50 rounded-tl-sm'} ${msg.isError ? 'bg-red-900/30 border-red-500/50' : ''}`}>{msg.text}</div>
+          </div>
+        ))}
+        {isLoading && <div className="flex items-center gap-4"><div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center animate-pulse"><TLogo className="w-5 h-5 text-white" /></div><div className="p-5 rounded-2xl bg-gray-800/80 text-gray-400 text-sm animate-pulse">يتم التفكير...</div></div>}
+        <div ref={messagesEndRef} />
+      </div>
+      <div className="p-4 bg-gray-950/80 border-t border-gray-800/80"><div className="flex items-end gap-3 bg-gray-900 rounded-2xl p-2 border border-gray-700 focus-within:border-blue-500/50 transition-colors"><textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); } }} placeholder={t('chat_placeholder')} className="flex-1 bg-transparent border-none outline-none resize-none max-h-40 min-h-[50px] p-3 text-sm text-white placeholder-gray-500" rows={1}/><button onClick={handleSend} disabled={isLoading || !input.trim()} className="p-3.5 mb-1 bg-gradient-to-r from-blue-600 to-purple-600 rounded-xl text-white transition-all disabled:opacity-50"><Send size={20} className={isRTL ? 'rotate-180' : ''}/></button></div></div>
+    </div>
+  );
+}
+
+// --- Image Gen View ---
+function ImageGenView({ t }) {
+  const [prompt, setPrompt] = useState('');
+  const [style, setStyle] = useState('realistic');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [resultImage, setResultImage] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleGenerate = async () => {
+    if (!prompt.trim() || isGenerating) return;
+    if (!isContentSafe(prompt)) { setErrorMsg(t('unsafe_content')); return; }
+    setIsGenerating(true); setResultImage(null); setErrorMsg('');
+    try {
+      let enhancedStyle = "";
+      switch(style) {
+        case "realistic": enhancedStyle = "ultra-realistic photography, 8k resolution, photorealistic, cinematic lighting, sharp focus, masterpiece, highly detailed, taken on high-end DSLR"; break;
+        case "anime": enhancedStyle = "high quality anime style, Studio Ghibli, Makoto Shinkai, highly detailed, vibrant colors, beautiful lighting, 2d animation masterpiece, intricate details"; break;
+        case "3d render": enhancedStyle = "Unreal Engine 5 render, Octane Render, 3d modeling, volumetric lighting, ray tracing, highly detailed, 4k, masterpiece, trending on ArtStation"; break;
+        case "oil painting": enhancedStyle = "classic oil painting, masterpiece, museum quality, visible brush strokes, highly detailed, vivid colors, classical composition"; break;
+        case "cyberpunk": enhancedStyle = "cyberpunk city style, neon lights, futuristic, highly detailed, sci-fi, dark and moody atmosphere, 8k resolution, cinematic composition"; break;
+        default: enhancedStyle = "highly detailed masterpiece, 8k";
+      }
+
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-4.0-generate-001:predict?key=${geminiApiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instances: { prompt: `${prompt}, ${enhancedStyle}` }, parameters: { sampleCount: 1 } })
+      });
+      const data = await res.json();
+      if (data.predictions) setResultImage(`data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`);
+    } catch (err) { setErrorMsg(t('error_api')); } finally { setIsGenerating(false); }
+  };
+
+  return (
+    <div className="h-full flex flex-col lg:flex-row gap-8 max-w-7xl mx-auto">
+      <div className="w-full lg:w-1/3 bg-gray-900/50 backdrop-blur-xl border border-gray-800 rounded-3xl p-6 flex flex-col gap-6 h-fit shadow-2xl">
+        <h2 className="text-2xl font-black flex items-center gap-3"><ImageIcon className="text-purple-400 w-8 h-8" /> {t('image_gen')}</h2>
+        {errorMsg && <div className="p-4 rounded-xl bg-red-900/30 border border-red-500/50 text-red-300 text-sm flex items-start gap-3"><ShieldAlert className="flex-shrink-0" /><p>{errorMsg}</p></div>}
+        <div className="space-y-3"><label className="text-sm text-gray-400 font-bold">وصف الصورة</label><textarea value={prompt} onChange={(e) => {setPrompt(e.target.value); setErrorMsg('');}} className="w-full bg-gray-950 border border-gray-700 rounded-2xl p-4 text-sm text-white focus:border-purple-500 outline-none h-40 resize-none" /></div>
+        <div className="space-y-3"><label className="text-sm text-gray-400 font-bold">النمط الفني</label><select value={style} onChange={(e) => setStyle(e.target.value)} className="w-full bg-gray-950 border border-gray-700 rounded-2xl p-4 text-sm text-white focus:border-purple-500 outline-none appearance-none"><option value="realistic">واقعي جداً</option><option value="anime">أنمي / مانجا</option><option value="3d render">تصميم ثلاثي الأبعاد</option><option value="oil painting">رسم زيتي كلاسيكي</option><option value="cyberpunk">سايبر بانك نيون</option></select></div>
+        <button onClick={handleGenerate} disabled={isGenerating || !prompt.trim()} className="w-full py-4 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-600 font-bold text-white transition-all disabled:opacity-50 flex items-center justify-center gap-2 text-lg">{isGenerating ? <RefreshCw className="animate-spin" /> : <Palette />} {t('generate_image')}</button>
+      </div>
+      <div className="flex-1 bg-gray-950/50 backdrop-blur-sm border-2 border-gray-800 border-dashed rounded-3xl flex items-center justify-center overflow-hidden relative min-h-[500px]">
+        {isGenerating && <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-950/80 z-10"><div className="w-20 h-20 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-6"></div><p className="text-purple-400 animate-pulse font-bold text-xl">{t('generating')}</p></div>}
+        {resultImage ? <img src={resultImage} alt="Generated Art" className="w-full h-full object-contain rounded-2xl p-2" /> : <div className="text-gray-600 flex flex-col items-center gap-4"><ImagePlus className="w-20 h-20 opacity-20" /><p className="font-medium text-lg">مساحة عرض الصور المولدة</p></div>}
+      </div>
+    </div>
+  );
+}
+
+// --- Workspace View (Unified for Games, Websites, Apps) ---
+function WorkspaceView({ t, type, isRTL }) {
+  const [prompt, setPrompt] = useState('');
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [projectCode, setProjectCode] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [isWorkspaceOpen, setIsWorkspaceOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('code');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const getInstructions = () => {
+    if (type === 'game') return `You are an ELITE Game Developer. Create a high-quality, fully functional, single-file HTML5 Canvas game based on: "${prompt}". UNIQUE SEED: ${Date.now()}. MUST include Game Loop, State Management, and modern aesthetics. Output ONLY raw HTML.`;
+    if (type === 'website') return `You are a World-Class Frontend Architect. Build a stunning, modern, single-file landing page using Tailwind CSS based on: "${prompt}". Theme seed: ${Date.now()}. Use modern UI trends like Glassmorphism. Output ONLY raw HTML.`;
+    if (type === 'app') return `You are a Senior Mobile Web App Developer. Build a sophisticated, highly interactive, single-file Mobile Web App (PWA style) using Tailwind CSS based on: "${prompt}". Category: Social/Edu. MUST look like a native app with sticky header/bottom nav. Output ONLY raw HTML.`;
+  };
+
+  const handleGenerate = async () => {
+    if (!prompt.trim() || isGenerating) return;
+    if (!isContentSafe(prompt)) { setErrorMsg(t('unsafe_content')); return; }
+    setIsGenerating(true); setProjectCode(''); setErrorMsg(''); setIsWorkspaceOpen(true);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${geminiApiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: "Build it now." }] }], systemInstruction: { parts: [{ text: getInstructions() }] }})
+      });
+      const data = await res.json();
+      if (data.candidates) {
+        setProjectCode(extractHTML(data.candidates[0].content.parts[0].text));
+        setViewMode('code');
+      }
+    } catch (err) { setErrorMsg(t('error_api')); setIsWorkspaceOpen(false); } finally { setIsGenerating(false); }
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(projectCode); setCopied(true); setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="h-full flex flex-col max-w-7xl mx-auto space-y-6">
+      {!isWorkspaceOpen && (
+        <div className="flex flex-col gap-6 animate-fade-in mt-10 max-w-4xl mx-auto w-full">
+           <div className="text-center mb-4">
+              <div className="w-16 h-16 mx-auto bg-blue-500/20 rounded-full flex items-center justify-center mb-4">{type === 'game' ? <Gamepad2 className="text-pink-400"/> : type === 'website' ? <LayoutTemplate className="text-green-400"/> : <Smartphone className="text-yellow-400"/>}</div>
+              <h2 className="text-3xl font-black">{t(`${type}_gen`)} الذكي</h2>
+              <p className="text-gray-400 mt-2">اكتب فكرتك وسيقوم الاستوديو ببرمجتها بدقة عالية.</p>
+           </div>
+           <div className="bg-gray-900/60 backdrop-blur-xl border border-gray-800 rounded-3xl p-8 shadow-2xl flex flex-col gap-6">
+              <div className="space-y-3">
+                <label className="text-sm text-gray-400 font-bold">وصف المشروع ومميزاته</label>
+                <textarea rows={3} value={prompt} onChange={(e) => {setPrompt(e.target.value); setErrorMsg('');}} placeholder={t(`${type}_prompt_placeholder`)} className="w-full bg-gray-950 border border-gray-700 rounded-2xl p-4 text-sm text-white focus:border-blue-500 outline-none shadow-inner resize-none" disabled={isGenerating} />
+                {errorMsg && <p className="text-red-400 text-sm mt-1">{errorMsg}</p>}
+              </div>
+              <button onClick={handleGenerate} disabled={isGenerating || !prompt.trim()} className="py-4 px-8 rounded-2xl bg-gradient-to-r from-blue-600 to-purple-600 font-bold text-white transition-all flex items-center justify-center gap-3 disabled:opacity-50 text-lg">{isGenerating ? <RefreshCw className="animate-spin" /> : <Wand2 />} {t(`generate_${type === 'game' ? 'game' : (type === 'website' ? 'web' : 'app')}`)}</button>
+           </div>
+           {projectCode && !isGenerating && (
+             <div className="flex justify-center mt-4"><button onClick={() => setIsWorkspaceOpen(true)} className="py-3 px-6 rounded-xl bg-gray-800 border border-gray-700 text-white font-bold flex items-center gap-2 hover:bg-gray-700 transition-all shadow-lg"><Eye size={18}/> {t('return_project')}</button></div>
+           )}
+        </div>
+      )}
+
+      {isWorkspaceOpen && (
+        <div className={isFullscreen ? "fixed inset-0 z-[100] bg-gray-950 flex flex-col animate-fade-in" : "flex-1 bg-gray-950 border border-gray-800 rounded-3xl overflow-hidden relative shadow-2xl flex flex-col animate-fade-in"}>
+          <div className="h-14 bg-gray-900 border-b border-gray-800 flex items-center justify-between px-4 relative z-30 shadow-sm">
+            <button onClick={() => {setIsWorkspaceOpen(false); setIsFullscreen(false);}} className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20"><X size={16}/> <span className="hidden sm:block">{t('exit_project')}</span></button>
+            <div className="flex items-center gap-2">
+              <div className="flex bg-gray-800/60 p-1 rounded-xl">
+                <button onClick={() => setViewMode('preview')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === 'preview' ? 'bg-white text-blue-600' : 'text-gray-400'}`}><Eye size={16}/> <span className="hidden sm:block">{t('preview')}</span></button>
+                <button onClick={() => setViewMode('code')} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold transition-all duration-300 ${viewMode === 'code' ? 'bg-white text-blue-600' : 'text-gray-400'}`}><Code size={16}/> <span className="hidden sm:block">{t('view_code')}</span></button>
+              </div>
+              {viewMode === 'code' && <button onClick={handleCopy} className={`ml-2 flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold transition-all ${copied ? 'bg-green-600 text-white' : 'bg-gray-800 text-gray-200'}`}>{copied ? <Check size={16}/> : <Copy size={16}/>} <span className="hidden sm:block">{copied ? t('copied') : t('copy_code')}</span></button>}
+              <button onClick={() => setIsFullscreen(!isFullscreen)} className="ml-2 flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-bold bg-gray-800 text-gray-200 border border-gray-700 shadow-sm">{isFullscreen ? <Minimize size={16}/> : <Maximize size={16}/>}</button>
+            </div>
+          </div>
+          <div className="flex-1 relative overflow-hidden flex items-center justify-center">
+            {isGenerating && <div className="absolute inset-0 bg-gray-900/90 flex flex-col items-center justify-center z-40"><div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div><p className="text-blue-400 font-bold animate-pulse">جاري هندسة وبرمجة المشروع...</p></div>}
+            {projectCode && !isGenerating && (
+              <>
+                <div className={`absolute inset-0 w-full h-full bg-white transition-opacity duration-300 ${viewMode === 'preview' ? 'opacity-100 z-20' : 'opacity-0 z-0 pointer-events-none'}`}>
+                  {type === 'app' ? (
+                    <div className="w-full h-full flex items-center justify-center bg-gray-200 py-4"><div className={`bg-white shadow-2xl border-[8px] border-gray-800 overflow-hidden relative transition-all duration-300 ${isFullscreen ? 'w-full h-full border-none rounded-none' : 'w-[380px] h-[750px] rounded-[2.5rem]'}`}><iframe srcDoc={projectCode} className="w-full h-full border-none" title="app"/></div></div>
+                  ) : <iframe srcDoc={projectCode} className="w-full h-full border-none" title="preview"/>}
+                </div>
+                <div className={`absolute inset-0 w-full h-full bg-[#1e1e2e] transition-opacity duration-300 ${viewMode === 'code' ? 'opacity-100 z-20' : 'opacity-0 z-0 pointer-events-none'}`} dir="ltr">
+                  <textarea value={projectCode} onChange={(e) => setProjectCode(e.target.value)} className="w-full h-full bg-transparent text-blue-300 font-mono text-sm p-6 outline-none resize-none custom-scrollbar whitespace-pre-wrap" spellCheck="false" />
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- Admin Dashboard View ---
+function AdminView({ t }) {
+  return (
+    <div className="h-full space-y-6 max-w-7xl mx-auto overflow-y-auto pb-10 custom-scrollbar">
+      <h2 className="text-3xl font-black">{t('admin')}</h2>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <StatCard icon={<Users className="text-blue-400" />} title="المستخدمين" value="128,401" trend="+15%" bg="from-blue-600/20 to-transparent" />
+        <StatCard icon={<Activity className="text-purple-400" />} title="التوليدات اليومية" value="1.8M" trend="+8%" bg="from-purple-600/20 to-transparent" />
+        <StatCard icon={<Server className="text-green-400" />} title="الخوادم" value="99.9%" trend="مستقر" bg="from-green-600/20 to-transparent" />
+        <StatCard icon={<Shield className="text-pink-400" />} title="الأمان" value="مؤمن" trend="نشط" bg="from-pink-600/20 to-transparent" />
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ icon, title, value, trend, bg }) {
+  return (
+    <div className={`bg-gradient-to-br ${bg} bg-gray-900/60 backdrop-blur-xl border border-gray-800 rounded-3xl p-6 flex flex-col gap-4 shadow-xl`}>
+      <div className="flex justify-between items-start"><div className="p-4 rounded-2xl bg-gray-800/80 shadow-inner">{icon}</div><span className="text-xs font-bold px-3 py-1.5 rounded-full bg-gray-800 border border-gray-700 text-gray-300">{trend}</span></div>
+      <div><h4 className="text-gray-400 text-sm font-medium">{title}</h4><p className="text-3xl font-black mt-2 text-white">{value}</p></div>
+    </div>
+  );
+}
+
+// --- Auth View (Real Google Auth Integrated) ---
+function AuthView({ t, setView }) {
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleGoogleLogin = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    try {
+      // إطلاق نافذة جوجل لتسجيل الدخول باستخدام Firebase
+      await signInWithPopup(auth, googleProvider);
+      setView('home'); // توجيه للرئيسية بعد النجاح
+    } catch (error) {
+      console.error("Error signing in with Google:", error);
+      setErrorMsg("فشل تسجيل الدخول. يرجى التأكد من تفعيل Google Sign-In في Firebase.");
+    }
+  };
+
+  return (
+    <div className="h-full flex items-center justify-center">
+      <div className="w-full max-w-md bg-gray-900/70 backdrop-blur-2xl border border-gray-800 rounded-[2rem] p-10 shadow-2xl relative overflow-hidden">
+        
+        {/* Glow effect */}
+        <div className="absolute -top-20 -right-20 w-40 h-40 bg-blue-500/20 blur-[50px]"></div>
+        <div className="absolute -bottom-20 -left-20 w-40 h-40 bg-purple-500/20 blur-[50px]"></div>
+
+        <div className="text-center mb-8 relative z-10">
+          <div className="w-20 h-20 mx-auto bg-gradient-to-br from-blue-500 to-purple-600 rounded-3xl flex items-center justify-center shadow-lg mb-6">
+            <TLogo className="w-10 h-10 text-white" />
+          </div>
+          <h2 className="text-3xl font-black">{t('login')}</h2>
+        </div>
+
+        {errorMsg && (
+          <div className="relative z-10 mb-4 p-3 bg-red-900/40 border border-red-500/50 rounded-xl text-red-200 text-sm text-center font-bold">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Real Google Sign In UI */}
+        <div className="relative z-10 mt-6">
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            className="w-full py-3.5 rounded-2xl bg-white text-gray-900 font-bold hover:bg-gray-200 transition flex items-center justify-center gap-3 shadow-lg text-lg"
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24">
+              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+            </svg>
+            {t('google_login')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ImagePlus = ({size=24, className}) => <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>;
+const Sparkles = (props) => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}><path d="m12 3 1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>;
+
+
